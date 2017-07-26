@@ -4,7 +4,7 @@
 
 Name:          mingw-%{pkgname}
 Version:       10.23
-Release:       2%{?dist}
+Release:       3%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -224,6 +224,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Wed Jul 26 2017 Fedora Release Engineering <releng@fedoraproject.org> - 10.23-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_27_Mass_Rebuild
+
 * Fri Jul 07 2017 Sandro Mani <manisandro@gmail.com> - 10.23-2
 - Remove duplicate listed files in %%files
 - Add %%license to static packages

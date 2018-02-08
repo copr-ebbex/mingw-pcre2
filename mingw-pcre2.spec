@@ -4,7 +4,7 @@
 
 Name:          mingw-%{pkgname}
 Version:       10.30
-Release:       1%{?dist}
+Release:       2%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -179,6 +179,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Thu Feb 08 2018 Fedora Release Engineering <releng@fedoraproject.org> - 10.30-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
+
 * Tue Aug 15 2017 Sandro Mani <manisandro@gmail.com> - 10.30-1
 - Update to 10.30
 

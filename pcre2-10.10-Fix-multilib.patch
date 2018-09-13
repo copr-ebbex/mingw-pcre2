@@ -1,6 +1,6 @@
-diff -rupN pcre2-10.31/pcre2-config.in pcre2-10.31-new/pcre2-config.in
---- pcre2-10.31/pcre2-config.in	2016-11-22 10:54:06.000000000 +0100
-+++ pcre2-10.31-new/pcre2-config.in	2018-02-12 13:30:25.132956848 +0100
+diff -rupN pcre2-10.32/pcre2-config.in pcre2-10.32-new/pcre2-config.in
+--- pcre2-10.32/pcre2-config.in	2016-11-22 10:54:06.000000000 +0100
++++ pcre2-10.32-new/pcre2-config.in	2018-09-13 13:42:56.397810531 +0200
 @@ -28,19 +28,7 @@ if test $# -eq 0; then
  fi
  

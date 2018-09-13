@@ -1,7 +1,7 @@
-diff -rupN pcre2-10.31/src/pcre2grep.c pcre2-10.31-new/src/pcre2grep.c
---- pcre2-10.31/src/pcre2grep.c	2017-12-26 15:57:04.000000000 +0100
-+++ pcre2-10.31-new/src/pcre2grep.c	2018-02-12 13:30:25.159956847 +0100
-@@ -720,7 +720,7 @@ native z/OS, and "no support". */
+diff -rupN pcre2-10.32/src/pcre2grep.c pcre2-10.32-new/src/pcre2grep.c
+--- pcre2-10.32/src/pcre2grep.c	2018-09-10 18:51:20.000000000 +0200
++++ pcre2-10.32-new/src/pcre2grep.c	2018-09-13 13:42:56.429810529 +0200
+@@ -768,7 +768,7 @@ native z/OS, and "no support". */
  
  /************* Directory scanning Unix-style and z/OS ***********/
  

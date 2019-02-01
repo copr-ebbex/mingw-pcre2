@@ -4,7 +4,7 @@
 
 Name:          mingw-%{pkgname}
 Version:       10.32
-Release:       1%{?dist}
+Release:       2%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -179,6 +179,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Fri Feb 01 2019 Fedora Release Engineering <releng@fedoraproject.org> - 10.32-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
 * Thu Sep 13 2018 Sandro Mani <manisandro@gmail.com> - 10.32-1
 - Update to 10.32
 

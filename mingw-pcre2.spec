@@ -3,13 +3,13 @@
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
-Version:       10.33
-Release:       3%{?dist}
+Version:       10.34
+Release:       1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
 URL:           http://www.pcre.org/
-Source:        ftp://ftp.csx.cam.ac.uk/pub/software/programming/pcre/%{pkgname}-%{version}.tar.bz2
+Source:        ftp://ftp.pcre.org/pub/pcre/%{pkgname}-%{version}.tar.gz
 
 ## Patches taken from native package ##
 # Do no set RPATH if libdir is not /usr/lib
@@ -179,6 +179,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Thu Nov 21 2019 Sandro Mani <manisandro@gmail.com> - 10.34-1
+- Update to 10.34
+
 * Wed Aug 28 2019 Sandro Mani <manisandro@gmail.com> - 10.33-3
 - Rebuild (readline)
 

@@ -3,8 +3,8 @@
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
-Version:       10.34
-Release:       2%{?dist}
+Version:       10.35
+Release:       1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -179,6 +179,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Sat May 09 2020 Sandro Mani <manisandro@gmail.com> - 10.35-1
+- Update to 10.35
+
 * Wed Jan 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 10.34-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
 

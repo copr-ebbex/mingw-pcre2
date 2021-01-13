@@ -22,6 +22,7 @@ Patch100:      pcre2-10.23-mingw.patch
 
 BuildArch:     noarch
 
+BuildRequires: make
 BuildRequires: automake autoconf libtool
 
 BuildRequires: mingw32-filesystem >= 95

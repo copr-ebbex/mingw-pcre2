@@ -4,7 +4,7 @@
 
 Name:          mingw-%{pkgname}
 Version:       10.39
-Release:       2%{?dist}
+Release:       3%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -180,6 +180,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Fri Mar 25 2022 Sandro Mani <manisandro@gmail.com> - 10.39-3
+- Rebuild with mingw-gcc-12
+
 * Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 10.39-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
 

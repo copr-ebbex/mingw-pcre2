@@ -3,8 +3,8 @@
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
-Version:       10.39
-Release:       3%{?dist}
+Version:       10.40
+Release:       1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD
@@ -180,6 +180,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Sun May 01 2022 Sandro Mani <manisandro@gmail.com> - 10.40-1
+- Update to 10.40
+
 * Fri Mar 25 2022 Sandro Mani <manisandro@gmail.com> - 10.39-3
 - Rebuild with mingw-gcc-12
 

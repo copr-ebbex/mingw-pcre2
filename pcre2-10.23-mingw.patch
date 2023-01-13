@@ -1,7 +1,7 @@
-diff -rupN --no-dereference pcre2-10.40/src/pcre2grep.c pcre2-10.40-new/src/pcre2grep.c
---- pcre2-10.40/src/pcre2grep.c	2021-11-27 17:36:56.000000000 +0100
-+++ pcre2-10.40-new/src/pcre2grep.c	2022-05-01 09:11:44.444846642 +0200
-@@ -830,7 +830,7 @@ native z/OS, and "no support". */
+diff -rupN --no-dereference pcre2-10.42/src/pcre2grep.c pcre2-10.42-new/src/pcre2grep.c
+--- pcre2-10.42/src/pcre2grep.c	2022-12-06 16:30:03.000000000 +0100
++++ pcre2-10.42-new/src/pcre2grep.c	2023-01-13 21:29:23.197298104 +0100
+@@ -841,7 +841,7 @@ native z/OS, and "no support". */
  
  /************* Directory scanning Unix-style and z/OS ***********/
  

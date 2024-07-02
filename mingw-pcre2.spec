@@ -3,7 +3,7 @@
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
-Version:       10.43
+Version:       10.44
 Release:       1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
@@ -177,6 +177,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Tue Jul 02 2024 Sandro Mani <manisandro@gmail.com> - 10.44-1
+- Update to 10.44
+
 * Fri Mar 22 2024 Sandro Mani <manisandro@gmail.com> - 10.43-1
 - Update to 10.43
 

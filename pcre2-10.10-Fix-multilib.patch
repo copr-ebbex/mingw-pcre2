@@ -1,6 +1,6 @@
-diff -rupN --no-dereference pcre2-10.44/pcre2-config.in pcre2-10.44-new/pcre2-config.in
---- pcre2-10.44/pcre2-config.in	2023-10-20 10:34:34.000000000 +0200
-+++ pcre2-10.44-new/pcre2-config.in	2024-07-02 13:57:00.756345189 +0200
+diff -rupN --no-dereference pcre2-10.45/pcre2-config.in pcre2-10.45-new/pcre2-config.in
+--- pcre2-10.45/pcre2-config.in	2025-02-04 14:48:31.000000000 +0100
++++ pcre2-10.45-new/pcre2-config.in	2025-02-20 10:53:26.512063561 +0100
 @@ -28,19 +28,7 @@ if test $# -eq 0; then
  fi
  

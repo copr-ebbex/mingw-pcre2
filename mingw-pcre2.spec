@@ -3,8 +3,8 @@
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
-Version:       10.44
-Release:       3%{?dist}
+Version:       10.45
+Release:       1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD-3-Clause
@@ -177,6 +177,9 @@ chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 
 
 %changelog
+* Thu Feb 20 2025 Sandro Mani <manisandro@gmail.com> - 10.45-1
+- Update to 10.45
+
 * Fri Jan 17 2025 Fedora Release Engineering <releng@fedoraproject.org> - 10.44-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_42_Mass_Rebuild
 

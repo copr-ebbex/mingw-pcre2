@@ -2,13 +2,18 @@
 
 # Windows on ARM64, clang/lld based.  Must precede %%mingw_package_header.
 %global mingw_build_ucrtarm64 1
+# win32/win64 build with the clang supplement drivers: the qemu-ga MSI ships
+# DLLs from clang/compiler-rt toolchain sysroots, where the GNU runtime DLLs
+# do not exist, so nothing shipped there may import them.
+%global mingw_toolchain_win32 clang
+%global mingw_toolchain_win64 clang
 %{?mingw_package_header}
 
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
 Version:       10.49
-Release:       2.1%{?dist}
+Release:       2.2%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD-3-Clause
@@ -21,13 +26,26 @@ BuildArch:     noarch
 BuildRequires: make
 BuildRequires: automake autoconf libtool
 
-BuildRequires: mingw32-filesystem
-BuildRequires: mingw32-gcc
+# The win32/win64 clang columns dispatch to the supplement drivers only from
+# 152-1.9 on.  Headers and CRT must be named; the GCC targets get them
+# through gcc.  compiler-rt and libunwind: the drivers always link
+# -rtlib=compiler-rt -unwindlib=libunwind, and mock installs no weak
+# dependencies.
+BuildRequires: mingw32-filesystem >= 152-1.9
+BuildRequires: mingw32-clang
 BuildRequires: mingw32-binutils
+BuildRequires: mingw32-headers
+BuildRequires: mingw32-crt
+BuildRequires: mingw32-compiler-rt >= 22.1.8
+BuildRequires: mingw32-libunwind >= 22.1.8
 
-BuildRequires: mingw64-filesystem
-BuildRequires: mingw64-gcc
+BuildRequires: mingw64-filesystem >= 152-1.9
+BuildRequires: mingw64-clang
 BuildRequires: mingw64-binutils
+BuildRequires: mingw64-headers
+BuildRequires: mingw64-crt
+BuildRequires: mingw64-compiler-rt >= 22.1.8
+BuildRequires: mingw64-libunwind >= 22.1.8
 
 BuildRequires: ucrt64-filesystem
 BuildRequires: ucrt64-gcc
@@ -124,9 +142,9 @@ autoreconf -vif
 
 %build
 # No --disable-symvers needed: AX_CHECK_VSCRIPT probes with a real link, so
-# symbol versioning turns itself off for ucrtarm64 (lld has no
-# --version-script) while mingw32/mingw64 keep theirs.  %%check asserts that
-# outcome rather than trusting it.
+# symbol versioning turns itself off wherever lld links (which, with the
+# win32/win64 columns on the clang drivers, is now every target here).
+# %%check asserts that outcome rather than trusting it.
 %mingw_configure \
     --enable-jit \
     --enable-pcre2grep-jit \
@@ -182,13 +200,17 @@ chmod 0644 %{buildroot}%{ucrtarm64_libdir}/*.dll.a
 # 1. Symbol versioning stayed off for this target (see %%build).  The
 #    positive grep proves the variable exists in the file the negatives read:
 #    a missing Makefile or renamed variable must not pass vacuously.
-grep -qE '^EXTRA_LIBPCRE2_8_LDFLAGS =' build_ucrtarm64/Makefile
-for v in 8 16 32 POSIX ; do
-    ! grep -E "^EXTRA_LIBPCRE2_${v}_LDFLAGS =.*(version-script|[.]sym)" \
-        build_ucrtarm64/Makefile
+# Every target links with lld now, so the negatives run for all three build
+# dirs; the positive grep per directory proves the variable exists in the
+# file the negatives read (the old cross-target GNU-ld control went with the
+# last GNU-linked target).
+for d in build_ucrtarm64 build_win32 build_win64 ; do
+    grep -qE '^EXTRA_LIBPCRE2_8_LDFLAGS =' $d/Makefile
+    for v in 8 16 32 POSIX ; do
+        ! grep -E "^EXTRA_LIBPCRE2_${v}_LDFLAGS =.*(version-script|[.]sym)" \
+            $d/Makefile
+    done
 done
-# The same pattern must match for a GNU ld target, the cross-target control.
-grep -E '^EXTRA_LIBPCRE2_8_LDFLAGS =.*version-script' build_win64/Makefile
 
 # 2. Every DLL and every program shipped for this target is a Windows ARM64
 #    PE, stripped, with its debuginfo split out; if %%mingw_debug_package went
@@ -284,6 +306,53 @@ if echo "$imports" | grep -qi 'libpcre2-8-0.dll'; then
     echo "ERROR: the static link imports libpcre2-8-0.dll" >&2
     exit 1
 fi
+
+# 4b. The win32/win64 DLLs are now linked with the clang supplement drivers,
+#     and the qemu-ga MSI ships libpcre2-8-0.dll from sysroots where the GNU
+#     runtime DLLs do not exist: no libgcc, libssp or libunwind import may
+#     appear.  The same consumer links through the same drivers.
+for t in i686-w64-mingw32 x86_64-w64-mingw32 ; do
+  case $t in
+    i686-*)
+      wbin_rel=%{mingw32_bindir}
+      wlibdir=%{buildroot}%{mingw32_libdir}
+      wincdir=%{buildroot}%{mingw32_includedir}
+      peformat=pei-i386
+      ;;
+    x86_64-*)
+      wbin_rel=%{mingw64_bindir}
+      wlibdir=%{buildroot}%{mingw64_libdir}
+      wincdir=%{buildroot}%{mingw64_includedir}
+      peformat=pei-x86-64
+      ;;
+  esac
+  wbindir=%{buildroot}$wbin_rel
+
+  for f in libpcre2-8-0.dll libpcre2-16-0.dll libpcre2-32-0.dll \
+           libpcre2-posix-3.dll ; do
+    $t-objdump -f $wbindir/$f | grep -q "file format $peformat"
+    $t-objdump -h $wbindir/$f | grep -q '\.gnu_debuglink'
+    test -f %{buildroot}%{_prefix}/lib/debug$wbin_rel/$f.debug
+    imports=$($t-objdump -p $wbindir/$f | grep 'DLL Name' || :)
+    echo "$t $f imports: $imports"
+    if echo "$imports" | grep -qiE 'libgcc|libssp|libunwind'; then
+      echo "ERROR: $t $f imports a GNU runtime or unwinder DLL" >&2
+      exit 1
+    fi
+  done
+
+  $t-clang -I$wincdir $armcheck/t.c -L$wlibdir -lpcre2-8 -o $armcheck/t-$t.exe
+  $t-objdump -f $armcheck/t-$t.exe | grep -q "file format $peformat"
+  $t-objdump -p $armcheck/t-$t.exe | grep -i 'libpcre2-8-0.dll'
+
+  $t-clang -DPCRE2_STATIC -I$wincdir $armcheck/t.c -L$wlibdir \
+      -Wl,-Bstatic -lpcre2-8 -Wl,-Bdynamic -o $armcheck/t-static-$t.exe
+  imports=$($t-objdump -p $armcheck/t-static-$t.exe)
+  if echo "$imports" | grep -qi 'libpcre2-8-0.dll'; then
+    echo "ERROR: the $t static link imports libpcre2-8-0.dll" >&2
+    exit 1
+  fi
+done
 
 rm -rf "$armcheck"
 
@@ -414,6 +483,14 @@ rm -rf "$armcheck"
 
 
 %changelog
+* Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 10.49-2.2
+- Build the win32 and win64 targets with the clang supplement drivers:
+  the qemu-ga MSI ships libpcre2-8-0.dll from clang/compiler-rt toolchain
+  sysroots, where the GNU runtime DLLs do not exist
+- Symbol versioning now self-disables on every target (lld links them
+  all); the checks assert that, and that the x86 DLLs import no libgcc,
+  libssp or libunwind
+
 * Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 10.49-2.1
 - Add pcre2 for the Windows on ARM64 target
 

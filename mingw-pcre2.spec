@@ -1,12 +1,14 @@
 %global mingw_build_ucrt64 1
 
+# Windows on ARM64, clang/lld based.  Must precede %%mingw_package_header.
+%global mingw_build_ucrtarm64 1
 %{?mingw_package_header}
 
 %global pkgname pcre2
 
 Name:          mingw-%{pkgname}
 Version:       10.49
-Release:       2%{?dist}
+Release:       2.1%{?dist}
 Summary:       MinGW Windows %{pkgname} library
 
 License:       BSD-3-Clause
@@ -30,6 +32,19 @@ BuildRequires: mingw64-binutils
 BuildRequires: ucrt64-filesystem
 BuildRequires: ucrt64-gcc
 BuildRequires: ucrt64-binutils
+
+# No gcc for this target: the toolchain is clang, lld and the llvm-* tools.
+# Headers and CRT must be named; the other targets get them through gcc.
+BuildRequires: ucrtarm64-filesystem >= 152
+BuildRequires: ucrtarm64-clang
+BuildRequires: ucrtarm64-llvm-tools
+BuildRequires: ucrtarm64-headers
+BuildRequires: ucrtarm64-crt
+# The drivers always link -rtlib=compiler-rt (__chkstk lives there) and
+# -unwindlib=libunwind; libunwind only arrives through ucrtarm64-clang's
+# Recommends chain, and mock installs no weak dependencies.
+BuildRequires: ucrtarm64-compiler-rt >= 22.1.8
+BuildRequires: ucrtarm64-libunwind >= 22.1.8
 
 
 %description
@@ -81,6 +96,20 @@ Summary:       Static version of the Ucrt Windows %{pkgname} library
 %description -n ucrt64-%{pkgname}-static
 Static version of the Ucrt Windows %{pkgname} library.
 
+# Windows on ARM64
+%package -n ucrtarm64-%{pkgname}
+Summary:       MinGW Windows %{pkgname} library
+
+%description -n ucrtarm64-%{pkgname}
+MinGW Windows %{pkgname} library for the Windows on ARM64 target.
+
+%package -n ucrtarm64-%{pkgname}-static
+Summary:       Static version of the MinGW Windows %{pkgname} library
+
+%description -n ucrtarm64-%{pkgname}-static
+Static version of the MinGW Windows %{pkgname} library for the Windows on ARM64
+target.
+
 
 %{?mingw_debug_package}
 
@@ -94,6 +123,10 @@ autoreconf -vif
 
 
 %build
+# No --disable-symvers needed: AX_CHECK_VSCRIPT probes with a real link, so
+# symbol versioning turns itself off for ucrtarm64 (lld has no
+# --version-script) while mingw32/mingw64 keep theirs.  %%check asserts that
+# outcome rather than trusting it.
 %mingw_configure \
     --enable-jit \
     --enable-pcre2grep-jit \
@@ -129,6 +162,8 @@ rm -rf %{buildroot}%{ucrt64_datadir}/doc/*
 rm -rf %{buildroot}%{mingw32_datadir}/man/*
 rm -rf %{buildroot}%{mingw64_datadir}/man/*
 rm -rf %{buildroot}%{ucrt64_datadir}/man/*
+rm -rf %{buildroot}%{ucrtarm64_datadir}/doc/*
+rm -rf %{buildroot}%{ucrtarm64_datadir}/man/*
 
 # Drop all .la files
 find %{buildroot} -name "*.la" -delete
@@ -137,6 +172,143 @@ find %{buildroot} -name "*.la" -delete
 chmod 0644 %{buildroot}%{mingw32_libdir}/*.dll.a
 chmod 0644 %{buildroot}%{mingw64_libdir}/*.dll.a
 chmod 0644 %{buildroot}%{ucrt64_libdir}/*.dll.a
+chmod 0644 %{buildroot}%{ucrtarm64_libdir}/*.dll.a
+
+
+%check
+# Verify the ucrtarm64 output with the llvm-* tools only: GNU nm/ar/objdump
+# silently mis-read AArch64 PE/COFF.  %%check runs after the BRP passes.
+
+# 1. Symbol versioning stayed off for this target (see %%build).  The
+#    positive grep proves the variable exists in the file the negatives read:
+#    a missing Makefile or renamed variable must not pass vacuously.
+grep -qE '^EXTRA_LIBPCRE2_8_LDFLAGS =' build_ucrtarm64/Makefile
+for v in 8 16 32 POSIX ; do
+    ! grep -E "^EXTRA_LIBPCRE2_${v}_LDFLAGS =.*(version-script|[.]sym)" \
+        build_ucrtarm64/Makefile
+done
+# The same pattern must match for a GNU ld target, the cross-target control.
+grep -E '^EXTRA_LIBPCRE2_8_LDFLAGS =.*version-script' build_win64/Makefile
+
+# 2. Every DLL and every program shipped for this target is a Windows ARM64
+#    PE, stripped, with its debuginfo split out; if %%mingw_debug_package went
+#    missing they would ship unstripped, silently.
+for f in libpcre2-8-0.dll libpcre2-16-0.dll libpcre2-32-0.dll \
+         libpcre2-posix-3.dll pcre2grep.exe pcre2test.exe ; do
+    %{ucrtarm64_objdump} -f %{buildroot}%{ucrtarm64_bindir}/$f
+    %{ucrtarm64_objdump} -f %{buildroot}%{ucrtarm64_bindir}/$f \
+        | grep -q 'file format coff-arm64'
+    %{ucrtarm64_objdump} -h %{buildroot}%{ucrtarm64_bindir}/$f \
+        | grep -q '\.gnu_debuglink'
+    test -f %{buildroot}%{_prefix}/lib/debug%{ucrtarm64_bindir}/$f.debug
+done
+
+# 3. Every shipped archive -- static and import alike -- still carries its ar
+#    symbol index, and its members are ARM64 COFF.
+for pair in 8:pcre2_compile_8 16:pcre2_compile_16 32:pcre2_compile_32 \
+            posix:pcre2_regcomp ; do
+    w=$(echo "$pair" | cut -d: -f1)
+    sym=$(echo "$pair" | cut -d: -f2)
+    for a in %{buildroot}%{ucrtarm64_libdir}/libpcre2-$w.a \
+             %{buildroot}%{ucrtarm64_libdir}/libpcre2-$w.dll.a ; do
+        magic=$(od -A n -t x1 -N 10 "$a" | tr -d ' \n')
+        echo "archive $a: header $magic, expecting $sym"
+        test "$magic" = "213c617263683e0a2f20"
+        %{ucrtarm64_nm} --print-armap "$a" \
+            | awk -v s="$sym" '$1 == s && $2 == "in" { found = 1 } END { exit !found }'
+        %{ucrtarm64_objdump} -f "$a" | grep -q 'file format coff-arm64'
+        ! %{ucrtarm64_objdump} -f "$a" \
+            | grep -E 'file format (coff-i386|coff-x86-64|elf)'
+    done
+done
+
+# 4. Link test: a real pcre2 consumer has to compile and link against exactly
+#    what is about to be packaged, both against the import library and
+#    statically.  The executables cannot be run here, so only the link, the
+#    resulting file format and the imports are checked.
+armcheck=%{_builddir}/ucrtarm64-pcre2-check
+rm -rf $armcheck
+mkdir -p $armcheck
+cat > $armcheck/t.c <<'EOF'
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+#include <stdio.h>
+#include <string.h>
+
+int main (void)
+{
+  static const char subject[] = "the quick brown fox";
+  pcre2_code *re;
+  pcre2_match_data *md;
+  PCRE2_SIZE erroroffset;
+  int errornumber;
+  int rc;
+
+  re = pcre2_compile ((PCRE2_SPTR) "q(ui)ck", PCRE2_ZERO_TERMINATED, 0,
+                      &errornumber, &erroroffset, NULL);
+  if (re == NULL)
+    return 1;
+
+  md = pcre2_match_data_create_from_pattern (re, NULL);
+  if (md == NULL)
+    return 1;
+
+  rc = pcre2_match (re, (PCRE2_SPTR) subject, strlen (subject), 0, 0, md, NULL);
+  printf ("pcre2_match: %%d\n", rc);
+
+  pcre2_match_data_free (md);
+  pcre2_code_free (re);
+  return rc == 2 ? 0 : 1;
+}
+EOF
+
+# Shared: -lpcre2-8 resolves to libpcre2-8.dll.a -> libpcre2-8-0.dll.
+%{ucrtarm64_cc} -I%{buildroot}%{ucrtarm64_includedir} $armcheck/t.c \
+    -L%{buildroot}%{ucrtarm64_libdir} -lpcre2-8 -o $armcheck/t.exe
+%{ucrtarm64_objdump} -f $armcheck/t.exe
+%{ucrtarm64_objdump} -f $armcheck/t.exe | grep -q 'file format coff-arm64'
+%{ucrtarm64_objdump} -p $armcheck/t.exe | grep -i 'libpcre2-8-0.dll'
+
+# Static: the same program against ucrtarm64-pcre2-static, which must not end up
+# importing the DLL.  -DPCRE2_STATIC is what stops pcre2.h from declaring the
+# API __declspec(dllimport) on Windows.
+%{ucrtarm64_cc} -DPCRE2_STATIC -I%{buildroot}%{ucrtarm64_includedir} \
+    $armcheck/t.c -L%{buildroot}%{ucrtarm64_libdir} \
+    -Wl,-Bstatic -lpcre2-8 -Wl,-Bdynamic -o $armcheck/t-static.exe
+%{ucrtarm64_objdump} -f $armcheck/t-static.exe
+%{ucrtarm64_objdump} -f $armcheck/t-static.exe | grep -q 'file format coff-arm64'
+# Capture the imports first: under "!" a crashed objdump would count as
+# "pattern absent" and pass.
+imports=$(%{ucrtarm64_objdump} -p $armcheck/t-static.exe)
+if echo "$imports" | grep -qi 'libpcre2-8-0.dll'; then
+    echo "ERROR: the static link imports libpcre2-8-0.dll" >&2
+    exit 1
+fi
+
+rm -rf "$armcheck"
+
+# 5. The pkg-config files are how everything downstream (glib2 first of all)
+#    finds this library, and nothing else in this build would notice if one were
+#    missing or landed in the wrong directory.  ucrtarm64-pkg-config is the
+#    wrapper downstream specs call; it dispatches to pkgconf with the
+#    aarch64-w64-mingw32 personality.  --modversion short-circuits pkgconf, so
+#    --cflags/--libs get their own invocations.  --cflags is expected to come
+#    out empty: the personality lists the sysroot include directory as a system
+#    path and pkgconf drops -I for those, as it does for the other targets.
+(
+    PKG_CONFIG_LIBDIR=%{buildroot}%{ucrtarm64_libdir}/pkgconfig
+    export PKG_CONFIG_LIBDIR
+    cat $PKG_CONFIG_LIBDIR/libpcre2-8.pc
+    grep -q '^prefix=%{ucrtarm64_prefix}$' $PKG_CONFIG_LIBDIR/libpcre2-8.pc
+    for m in libpcre2-8 libpcre2-16 libpcre2-32 libpcre2-posix ; do
+        ucrtarm64-pkg-config --exists --print-errors $m
+        ucrtarm64-pkg-config --modversion $m
+        ucrtarm64-pkg-config --cflags $m
+        ucrtarm64-pkg-config --libs $m
+    done
+    ucrtarm64-pkg-config --libs libpcre2-8 | grep -q -- '-lpcre2-8'
+    ucrtarm64-pkg-config --modversion libpcre2-8 | grep -q '^%{version}$'
+)
 
 
 # Win32
@@ -215,7 +387,36 @@ chmod 0644 %{buildroot}%{ucrt64_libdir}/*.dll.a
 %{ucrt64_libdir}/libpcre2-posix.a
 
 
+# Windows on ARM64
+%files -n ucrtarm64-%{pkgname}
+%license COPYING
+%{ucrtarm64_bindir}/pcre2grep.exe
+%{ucrtarm64_bindir}/pcre2test.exe
+%{ucrtarm64_bindir}/pcre2-config
+%{ucrtarm64_bindir}/libpcre2-8-0.dll
+%{ucrtarm64_bindir}/libpcre2-16-0.dll
+%{ucrtarm64_bindir}/libpcre2-32-0.dll
+%{ucrtarm64_bindir}/libpcre2-posix-3.dll
+%{ucrtarm64_libdir}/libpcre2-8.dll.a
+%{ucrtarm64_libdir}/libpcre2-16.dll.a
+%{ucrtarm64_libdir}/libpcre2-32.dll.a
+%{ucrtarm64_libdir}/libpcre2-posix.dll.a
+%{ucrtarm64_libdir}/pkgconfig/libpcre2-*.pc
+%{ucrtarm64_includedir}/pcre2.h
+%{ucrtarm64_includedir}/pcre2posix.h
+
+%files -n ucrtarm64-%{pkgname}-static
+%license COPYING
+%{ucrtarm64_libdir}/libpcre2-8.a
+%{ucrtarm64_libdir}/libpcre2-16.a
+%{ucrtarm64_libdir}/libpcre2-32.a
+%{ucrtarm64_libdir}/libpcre2-posix.a
+
+
 %changelog
+* Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 10.49-2.1
+- Add pcre2 for the Windows on ARM64 target
+
 * Thu Dec 17 2026 Daniel P. Berrangé <berrange@redhat.com> - 10.49-2
 - Enable ucrt64 package build
 
